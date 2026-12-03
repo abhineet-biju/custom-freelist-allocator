@@ -177,6 +177,37 @@ impl Allocator {
         Err(AllocError::MappingFailed)
     }
 
+    pub fn dealloc(&mut self, allocation: Allocation) {
+        let index = self
+            .free_blocks
+            .partition_point(|block| block.offset < allocation.offset);
+
+        self.free_blocks.insert(
+            index,
+            FreeBlock {
+                offset: allocation.offset,
+                size: allocation.size,
+            },
+        );
+
+        self.coalesce();
+    }
+
+    fn coalesce(&mut self) {
+        let mut i = 0;
+        while i + 1 < self.free_blocks.len() {
+            let left_block = self.free_blocks[i];
+            let right_block = self.free_blocks[i + 1];
+
+            if left_block.offset + left_block.size == right_block.offset {
+                self.free_blocks[i].size += self.free_blocks[i + 1].size;
+                self.free_blocks.remove(i + 1);
+            } else {
+                i += 1;
+            }
+        }
+    }
+
     pub fn total_mem_space(&self) -> usize {
         self.mem.len
     }
